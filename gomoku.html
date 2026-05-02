@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>山岚五子棋</title>
+  <style>
+    :root {
+      --bg-top: #17352f;
+      --bg-bottom: #0b1d1f;
+      --panel: rgba(247, 242, 231, 0.92);
+      --panel-border: rgba(255, 255, 255, 0.28);
+      --accent: #cf7a3d;
+      --accent-deep: #8f4f20;
+      --ink: #241f1a;
+      --muted: #695e53;
+      --board-light: #dfbf86;
+      --board-dark: #cda36b;
+      --line: rgba(68, 42, 17, 0.82);
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.25);
+      --radius: 28px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(227, 161, 96, 0.22), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(90, 146, 127, 0.2), transparent 22%),
+        linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+      overflow-x: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: auto;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      filter: blur(14px);
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    body::before {
+      top: -80px;
+      right: -70px;
+      background: #f2b36e;
+    }
+
+    body::after {
+      bottom: -100px;
+      left: -80px;
+      background: #2d7567;
+    }
+
+    .page {
+      width: min(1200px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 32px 0 44px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      margin-bottom: 24px;
+      color: #f8f1e6;
+      animation: rise-in 700ms ease both;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+      font-size: clamp(2.2rem, 4vw, 4rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .hero p {
+      max-width: 580px;
+      margin: 10px 0 0;
+      color: rgba(248, 241, 230, 0.82);
+      line-height: 1.7;
+      font-size: 1rem;
+    }
+
+    .badge {
+      padding: 10px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .board-shell,
+    .panel {
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .board-shell {
+      padding: 18px;
+      background: rgba(255, 248, 236, 0.18);
+      animation: rise-in 850ms 80ms ease both;
+    }
+
+    .board-frame {
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 24%),
+        linear-gradient(180deg, var(--board-light), var(--board-dark));
+      padding: 18px;
+    }
+
+    .board-frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+      mix-blend-mode: soft-light;
+      pointer-events: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      cursor: pointer;
+      transform: translateY(0);
+      transition: transform 180ms ease, box-shadow 180ms ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    canvas:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(86, 55, 17, 0.14);
+    }
+
+    .panel {
+      padding: 20px;
+      background: var(--panel);
+      animation: rise-in 900ms 160ms ease both;
+    }
+
+    .status-card {
+      padding: 18px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(255, 250, 242, 0.9), rgba(245, 236, 220, 0.98));
+      border: 1px solid rgba(160, 121, 76, 0.14);
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent-deep);
+      font-size: 0.82rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .status-text {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .subtext {
+      margin: 10px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 16px 0 22px;
+    }
+
+    .stat {
+      padding: 14px 12px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(115, 83, 52, 0.12);
+      text-align: center;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+
+    .stat strong {
+      font-size: 1.2rem;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    button,
+    .segmented button {
+      border: 0;
+      font: inherit;
+    }
+
+    button {
+      padding: 12px 14px;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease, color 180ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #cf7a3d, #ab5f29);
+      color: #fff8f0;
+      box-shadow: 0 10px 24px rgba(171, 95, 41, 0.24);
+    }
+
+    .secondary {
+      background: rgba(72, 116, 102, 0.12);
+      color: #224840;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      padding: 8px;
+      border-radius: 18px;
+      background: rgba(33, 59, 53, 0.08);
+    }
+
+    .segmented button {
+      background: transparent;
+      color: #37564d;
+      padding: 12px 10px;
+      border-radius: 14px;
+    }
+
+    .segmented button.active {
+      background: #224840;
+      color: #eef6f2;
+      box-shadow: 0 8px 18px rgba(34, 72, 64, 0.18);
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .stone {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3), 0 3px 7px rgba(0, 0, 0, 0.18);
+    }
+
+    .stone.black {
+      background: radial-gradient(circle at 32% 30%, #656565, #111 60%, #000);
+    }
+
+    .stone.white {
+      background: radial-gradient(circle at 32% 30%, #fff, #f3ecde 60%, #d8cdb8);
+      border: 1px solid rgba(108, 88, 60, 0.18);
+    }
+
+    .history {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.58);
+      min-height: 180px;
+      max-height: 320px;
+      overflow: auto;
+    }
+
+    .history li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      color: #443d35;
+      border-bottom: 1px dashed rgba(101, 82, 62, 0.18);
+      font-size: 0.95rem;
+    }
+
+    .history li:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .history li:first-child {
+      padding-top: 0;
+    }
+
+    .empty {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .footer-note {
+      margin: 16px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.9rem;
+    }
+
+    @keyframes rise-in {
+      from {
+        opacity: 0;
+        transform: translateY(24px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 920px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .page {
+        width: min(100vw - 20px, 1200px);
+        padding-top: 18px;
+      }
+
+      .board-shell,
+      .panel {
+        border-radius: 22px;
+      }
+
+      .board-shell {
+        padding: 12px;
+      }
+
+      .board-frame {
+        padding: 12px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .stats,
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <h1>山岚五子棋</h1>
+        <p>一个打开就能玩的单文件五子棋页面。支持双人对战、人机对战、悔棋、重开与胜利连线高亮，适合直接交作业或继续二次修改。</p>
+      </div>
+      <div class="badge">15 × 15 棋盘 · 单文件 HTML</div>
+    </section>
+
+    <section class="layout">
+      <div class="board-shell">
+        <div class="board-frame">
+          <canvas id="board" aria-label="五子棋棋盘"></canvas>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="status-card">
+          <p class="eyebrow">Current Match</p>
+          <p class="status-text" id="statusText">黑棋先行</p>
+          <p class="subtext" id="hintText">点击棋盘交叉点即可落子，率先连成五子的一方获胜。</p>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span>对局模式</span>
+            <strong id="modeLabel">双人对战</strong>
+          </div>
+          <div class="stat">
+            <span>当前手数</span>
+            <strong id="moveCount">0</strong>
+          </div>
+          <div class="stat">
+            <span>当前落子</span>
+            <strong id="turnLabel">黑棋</strong>
+          </div>
+        </div>
+
+        <div class="segmented" aria-label="模式切换">
+          <button id="modePvp" class="active" type="button">双人对战</button>
+          <button id="modeAi" type="button">人机对战</button>
+        </div>
+
+        <div class="toolbar">
+          <button id="restartBtn" class="primary" type="button">重新开始</button>
+          <button id="undoBtn" class="secondary" type="button">悔棋</button>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item"><span class="stone black"></span>黑棋先手</div>
+          <div class="legend-item"><span class="stone white"></span>白棋后手</div>
+        </div>
+
+        <ul class="history" id="historyList">
+          <li class="empty">落子记录会显示在这里。</li>
+        </ul>
+
+        <p class="footer-note">人机模式下你执黑棋，电脑执白棋。悔棋会自动回退到你的回合，方便重新思考下一步。</p>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const SIZE = 15;
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+    const DIRECTIONS = [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [1, -1]
+    ];
+    const COLUMN_LABELS = "ABCDEFGHIJKLMNO".split("");
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const statusText = document.getElementById("statusText");
+    const hintText = document.getElementById("hintText");
+    const turnLabel = document.getElementById("turnLabel");
+    const moveCount = document.getElementById("moveCount");
+    const modeLabel = document.getElementById("modeLabel");
+    const historyList = document.getElementById("historyList");
+    const modePvpBtn = document.getElementById("modePvp");
+    const modeAiBtn = document.getElementById("modeAi");
+    const restartBtn = document.getElementById("restartBtn");
+    const undoBtn = document.getElementById("undoBtn");
+
+    let board = [];
+    let currentPlayer = BLACK;
+    let hoverCell = null;
+    let gameOver = false;
+    let mode = "pvp";
+    let moves = [];
+    let winningLine = null;
+    let aiTimer = null;
+    let aiThinking = false;
+
+    function createBoard() {
+      return Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+    }
+
+    function stoneName(player) {
+      return player === BLACK ? "黑棋" : "白棋";
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.width * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function metrics() {
+      const size = canvas.getBoundingClientRect().width;
+      const padding = Math.max(20, size * 0.06);
+      const cell = (size - padding * 2) / (SIZE - 1);
+      return { size, padding, cell };
+    }
+
+    function pointFromCell(row, col) {
+      const { padding, cell } = metrics();
+      return {
+        x: padding + col * cell,
+        y: padding + row * cell
+      };
+    }
+
+    function cellFromPointer(event) {
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const { padding, cell } = metrics();
+      const col = Math.round((x - padding) / cell);
+      const row = Math.round((y - padding) / cell);
+
+      if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
+        return null;
+      }
+
+      const center = pointFromCell(row, col);
+      const dx = x - center.x;
+      const dy = y - center.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      return distance <= cell * 0.48 ? { row, col } : null;
+    }
+
+    function drawBoard() {
+      const { size, padding, cell } = metrics();
+      ctx.clearRect(0, 0, size, size);
+
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = "rgba(68,42,17,0.82)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < SIZE; i += 1) {
+        const pos = padding + i * cell;
+        ctx.beginPath();
+        ctx.moveTo(padding, pos);
+        ctx.lineTo(size - padding, pos);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(pos, padding);
+        ctx.lineTo(pos, size - padding);
+        ctx.stroke();
+      }
+
+      const starPoints = [
+        [3, 3], [3, 7], [3, 11],
+        [7, 3], [7, 7], [7, 11],
+        [11, 3], [11, 7], [11, 11]
+      ];
+
+      ctx.fillStyle = "rgba(68,42,17,0.85)";
+      starPoints.forEach(([row, col]) => {
+        const { x, y } = pointFromCell(row, col);
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(3, cell * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawHover() {
+      if (!hoverCell || gameOver || aiThinking || board[hoverCell.row][hoverCell.col] !== EMPTY) {
+        return;
+      }
+
+      const { cell } = metrics();
+      const { x, y } = pointFromCell(hoverCell.row, hoverCell.col);
+      const radius = cell * 0.38;
+
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = currentPlayer === BLACK ? "#0f0f10" : "#fff6ea";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawWinningLine() {
+      if (!winningLine) {
+        return;
+      }
+
+      const start = pointFromCell(winningLine.start.row, winningLine.start.col);
+      const end = pointFromCell(winningLine.end.row, winningLine.end.col);
+      ctx.save();
+      ctx.strokeStyle = "rgba(206, 87, 44, 0.88)";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "rgba(255, 221, 177, 0.6)";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawStone(row, col, player, index) {
+      const { cell } = metrics();
+      const radius = cell * 0.4;
+      const { x, y } = pointFromCell(row, col);
+      const gradient = ctx.createRadialGradient(
+        x - radius * 0.35,
+        y - radius * 0.42,
+        radius * 0.12,
+        x,
+        y,
+        radius
+      );
+
+      if (player === BLACK) {
+        gradient.addColorStop(0, "#787878");
+        gradient.addColorStop(0.45, "#2b2b2b");
+        gradient.addColorStop(1, "#020202");
+      } else {
+        gradient.addColorStop(0, "#ffffff");
+        gradient.addColorStop(0.55, "#f0e8d7");
+        gradient.addColorStop(1, "#d2c5ad");
+      }
+
+      ctx.save();
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.fillStyle = player === BLACK ? "rgba(255,255,255,0.86)" : "rgba(82,59,38,0.82)";
+      ctx.font = `${Math.max(10, cell * 0.24)}px "Avenir Next", "PingFang SC", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index), x, y);
+      ctx.restore();
+    }
+
+    function drawStones() {
+      moves.forEach((move, index) => {
+        drawStone(move.row, move.col, move.player, index + 1);
+      });
+    }
+
+    function draw() {
+      drawBoard();
+      drawWinningLine();
+      drawStones();
+      drawHover();
+    }
+
+    function updateHistory() {
+      if (!moves.length) {
+        historyList.innerHTML = '<li class="empty">落子记录会显示在这里。</li>';
+        return;
+      }
+
+      historyList.innerHTML = moves
+        .slice()
+        .reverse()
+        .map((move, reverseIndex) => {
+          const moveNumber = moves.length - reverseIndex;
+          return `
+            <li>
+              <span>${moveNumber}. ${stoneName(move.player)}</span>
+              <span>${COLUMN_LABELS[move.col]}${move.row + 1}</span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    function updatePanel() {
+      modeLabel.textContent = mode === "pvp" ? "双人对战" : "人机对战";
+      moveCount.textContent = String(moves.length);
+      turnLabel.textContent = gameOver ? "已结束" : stoneName(currentPlayer);
+
+      if (gameOver) {
+        const winner = winningLine ? moves[moves.length - 1]?.player : null;
+        const isDraw = !winningLine && moves.length === SIZE * SIZE;
+        statusText.textContent = isDraw ? "本局平手" : `${stoneName(winner)}获胜`;
+        hintText.textContent = isDraw
+          ? "棋盘已满，双方难分高下。"
+          : "胜利连线已高亮显示，可以点击“重新开始”继续下一局。";
+      } else if (aiThinking) {
+        statusText.textContent = "白棋思考中";
+        hintText.textContent = "电脑正在判断下一步，稍等片刻。";
+      } else {
+        statusText.textContent = `${stoneName(currentPlayer)}落子`;
+        hintText.textContent = mode === "ai"
+          ? "你执黑棋先手，尝试在进攻和防守之间找到平衡。"
+          : "双人轮流落子，先连成五子的一方获胜。";
+      }
+
+      modePvpBtn.classList.toggle("active", mode === "pvp");
+      modeAiBtn.classList.toggle("active", mode === "ai");
+      updateHistory();
+    }
+
+    function inBounds(row, col) {
+      return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+    }
+
+    function analyzeDirection(row, col, player, dx, dy) {
+      let countForward = 0;
+      let countBackward = 0;
+      let openEnds = 0;
+      let r = row + dx;
+      let c = col + dy;
+
+      while (inBounds(r, c) && board[r][c] === player) {
+        countForward += 1;
+        r += dx;
+        c += dy;
+      }
+      if (inBounds(r, c) && board[r][c] === EMPTY) {
+        openEnds += 1;
+      }
+
+      r = row - dx;
+      c = col - dy;
+      while (inBounds(r, c) && board[r][c] === player) {
+        countBackward += 1;
+        r -= dx;
+        c -= dy;
+      }
+      if (inBounds(r, c) && board[r][c] === EMPTY) {
+        openEnds += 1;
+      }
+
+      return {
+        count: countForward + countBackward + 1,
+        openEnds
+      };
+    }
+
+    function checkWinner(row, col, player) {
+      for (const [dx, dy] of DIRECTIONS) {
+        let count = 1;
+        let start = { row, col };
+        let end = { row, col };
+        let r = row + dx;
+        let c = col + dy;
+
+        while (inBounds(r, c) && board[r][c] === player) {
+          count += 1;
+          end = { row: r, col: c };
+          r += dx;
+          c += dy;
+        }
+
+        r = row - dx;
+        c = col - dy;
+        while (inBounds(r, c) && board[r][c] === player) {
+          count += 1;
+          start = { row: r, col: c };
+          r -= dx;
+          c -= dy;
+        }
+
+        if (count >= 5) {
+          return { winner: player, start, end };
+        }
+      }
+      return null;
+    }
+
+    function scorePattern(count, openEnds) {
+      if (count >= 5) return 100000;
+      if (count === 4 && openEnds === 2) return 18000;
+      if (count === 4 && openEnds === 1) return 5000;
+      if (count === 3 && openEnds === 2) return 1800;
+      if (count === 3 && openEnds === 1) return 320;
+      if (count === 2 && openEnds === 2) return 130;
+      if (count === 2 && openEnds === 1) return 34;
+      if (count === 1 && openEnds === 2) return 12;
+      return 4;
+    }
+
+    function evaluatePoint(row, col, player) {
+      let total = 0;
+
+      for (const [dx, dy] of DIRECTIONS) {
+        const info = analyzeDirection(row, col, player, dx, dy);
+        total += scorePattern(info.count, info.openEnds);
+      }
+
+      return total;
+    }
+
+    function evaluateCell(row, col) {
+      if (board[row][col] !== EMPTY) {
+        return -Infinity;
+      }
+
+      const centerBias = 14 - (Math.abs(row - 7) + Math.abs(col - 7));
+      const attack = evaluatePoint(row, col, WHITE) * 1.12;
+      const defend = evaluatePoint(row, col, BLACK);
+      const score = Math.max(attack, defend * 1.06) + centerBias;
+
+      if (moves.length === 0) {
+        return row === 7 && col === 7 ? 999999 : score;
+      }
+      return score;
+    }
+
+    function bestAIMove() {
+      let bestScore = -Infinity;
+      let bestMove = { row: 7, col: 7 };
+
+      for (let row = 0; row < SIZE; row += 1) {
+        for (let col = 0; col < SIZE; col += 1) {
+          if (board[row][col] !== EMPTY) {
+            continue;
+          }
+
+          const score = evaluateCell(row, col);
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = { row, col };
+          }
+        }
+      }
+
+      return bestMove;
+    }
+
+    function finishIfNeeded(row, col, player) {
+      const result = checkWinner(row, col, player);
+      if (result) {
+        winningLine = { start: result.start, end: result.end };
+        gameOver = true;
+        return true;
+      }
+
+      if (moves.length === SIZE * SIZE) {
+        gameOver = true;
+        winningLine = null;
+        return true;
+      }
+
+      return false;
+    }
+
+    function placeStone(row, col, player) {
+      if (gameOver || board[row][col] !== EMPTY) {
+        return false;
+      }
+
+      board[row][col] = player;
+      moves.push({ row, col, player });
+      winningLine = null;
+
+      if (!finishIfNeeded(row, col, player)) {
+        currentPlayer = player === BLACK ? WHITE : BLACK;
+      }
+
+      updatePanel();
+      draw();
+      return true;
+    }
+
+    function resetGame(nextMode = mode) {
+      clearTimeout(aiTimer);
+      aiThinking = false;
+      mode = nextMode;
+      board = createBoard();
+      currentPlayer = BLACK;
+      hoverCell = null;
+      gameOver = false;
+      moves = [];
+      winningLine = null;
+      updatePanel();
+      draw();
+    }
+
+    function undo() {
+      if (!moves.length) {
+        return;
+      }
+
+      clearTimeout(aiTimer);
+      aiThinking = false;
+      gameOver = false;
+      winningLine = null;
+
+      let removeCount = 1;
+      if (mode === "ai" && moves.length >= 2 && moves[moves.length - 1].player === WHITE) {
+        removeCount = 2;
+      }
+
+      for (let i = 0; i < removeCount; i += 1) {
+        const lastMove = moves.pop();
+        if (!lastMove) break;
+        board[lastMove.row][lastMove.col] = EMPTY;
+        currentPlayer = lastMove.player;
+      }
+
+      updatePanel();
+      draw();
+    }
+
+    function runAITurn() {
+      if (mode !== "ai" || gameOver || currentPlayer !== WHITE) {
+        return;
+      }
+
+      aiThinking = true;
+      updatePanel();
+      draw();
+
+      aiTimer = window.setTimeout(() => {
+        aiThinking = false;
+        const move = bestAIMove();
+        placeStone(move.row, move.col, WHITE);
+      }, 380);
+    }
+
+    function handleBoardClick(event) {
+      if (gameOver || aiThinking) {
+        return;
+      }
+
+      const cell = cellFromPointer(event);
+      if (!cell) {
+        return;
+      }
+
+      const isHumanTurn = mode === "pvp" || currentPlayer === BLACK;
+      if (!isHumanTurn) {
+        return;
+      }
+
+      const placed = placeStone(cell.row, cell.col, currentPlayer);
+      if (placed && mode === "ai" && !gameOver && currentPlayer === WHITE) {
+        runAITurn();
+      }
+    }
+
+    function handlePointerMove(event) {
+      hoverCell = cellFromPointer(event);
+      draw();
+    }
+
+    function initEvents() {
+      canvas.addEventListener("click", handleBoardClick);
+      canvas.addEventListener("mousemove", handlePointerMove);
+      canvas.addEventListener("mouseleave", () => {
+        hoverCell = null;
+        draw();
+      });
+
+      restartBtn.addEventListener("click", () => resetGame(mode));
+      undoBtn.addEventListener("click", undo);
+
+      modePvpBtn.addEventListener("click", () => resetGame("pvp"));
+      modeAiBtn.addEventListener("click", () => resetGame("ai"));
+
+      window.addEventListener("resize", resizeCanvas);
+    }
+
+    initEvents();
+    resetGame("pvp");
+    requestAnimationFrame(resizeCanvas);
+  </script>
+</body>
+</html>
